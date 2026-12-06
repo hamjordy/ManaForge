@@ -24,7 +24,7 @@ private val Panel = Color(0xFF151F35)
 private val Violet = Color(0xFF9B7BFF)
 private val Cyan = Color(0xFF51D6E8)
 
-private data class PlayerState(val name: String, val life: Int)
+private data class PlayerState(val name: String, val life: Int, val poison: Int = 0, val commanderTax: Int = 0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +75,7 @@ private fun LifeCounterScreen(onBack: () -> Unit) {
     var commanderMode by remember { mutableStateOf(true) }
     val startLife = if (commanderMode) 40 else 20
     var players by remember { mutableStateOf(List(2) { PlayerState("Speler ${it + 1}", startLife) }) }
+    var commanderDamage by remember { mutableStateOf(List(6) { List(6) { 0 } }) }
     var history by remember { mutableStateOf<List<List<PlayerState>>>(emptyList()) }
 
     fun saveAndChange(index: Int, delta: Int) {
@@ -84,6 +85,7 @@ private fun LifeCounterScreen(onBack: () -> Unit) {
     fun resetGame() {
         history = (history + listOf(players)).takeLast(50)
         players = List(playerCount) { PlayerState("Speler ${it + 1}", startLife) }
+        commanderDamage = List(6) { List(6) { 0 } }
     }
 
     Column(
@@ -102,6 +104,7 @@ private fun LifeCounterScreen(onBack: () -> Unit) {
                     playerCount = count
                     history = emptyList()
                     players = List(count) { PlayerState("Speler ${it + 1}", startLife) }
+                    commanderDamage = List(6) { List(6) { 0 } }
                 }, label = { Text("$count") })
             }
         }
@@ -110,7 +113,7 @@ private fun LifeCounterScreen(onBack: () -> Unit) {
             Switch(checked = commanderMode, onCheckedChange = { enabled ->
                 commanderMode = enabled
                 history = (history + listOf(players)).takeLast(50)
-                players = players.map { it.copy(life = if (enabled) 40 else 20) }
+                players = players.map { it.copy(life = if (enabled) 40 else 20, poison = 0, commanderTax = 0) }
             })
         }
         LazyVerticalGrid(
@@ -136,6 +139,27 @@ private fun LifeCounterScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = { saveAndChange(index, -5) }) { Text("−5", color = Color.LightGray) }
                             TextButton(onClick = { saveAndChange(index, 5) }) { Text("+5", color = Color.LightGray) }
+                        }
+                        if (commanderMode) {
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                            Text("POISON: ${player.poison}/10", color = Color(0xFFFF8A9B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { history = (history + listOf(players)).takeLast(50); players = players.mapIndexed { i, p -> if (i == index) p.copy(poison = (p.poison - 1).coerceAtLeast(0)) else p } }) { Text("−", color = Color.LightGray) }
+                                TextButton(onClick = { history = (history + listOf(players)).takeLast(50); players = players.mapIndexed { i, p -> if (i == index) p.copy(poison = p.poison + 1) else p } }) { Text("+", color = Color.LightGray) }
+                            }
+                            Text("COMMANDER TAX: ${player.commanderTax}", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { history = (history + listOf(players)).takeLast(50); players = players.mapIndexed { i, p -> if (i == index) p.copy(commanderTax = (p.commanderTax - 2).coerceAtLeast(0)) else p } }) { Text("−2", color = Color.LightGray) }
+                                TextButton(onClick = { history = (history + listOf(players)).takeLast(50); players = players.mapIndexed { i, p -> if (i == index) p.copy(commanderTax = p.commanderTax + 2) else p } }) { Text("+2", color = Color.LightGray) }
+                            }
+                            Text("COMMANDER DAMAGE ONTVANGEN", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            (0 until playerCount).filter { it != index }.forEach { attacker ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Speler ${attacker + 1}: ${commanderDamage[index][attacker]}", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { commanderDamage = commanderDamage.mapIndexed { defender, row -> if (defender == index) row.mapIndexed { source, value -> if (source == attacker) (value - 1).coerceAtLeast(0) else value } else row } }) { Text("−", color = Color.LightGray) }
+                                    TextButton(onClick = { commanderDamage = commanderDamage.mapIndexed { defender, row -> if (defender == index) row.mapIndexed { source, value -> if (source == attacker) value + 1 else value } else row } }) { Text("+", color = Color.LightGray) }
+                                }
+                            }
                         }
                     }
                 }
